@@ -1,0 +1,32 @@
+{
+  "name": "bdx-template",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "bootstrap": "node bootstrap/bootstrap.js",
+    "unbootstrap": "node bootstrap/unbootstrap.js",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "lint": "turbo lint",
+    "test": "pnpm test:unit && pnpm test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "test:scenario": "node scripts/run-scenarios.mjs",
+    "test:integration": "pnpm test:unit:integration && pnpm test:e2e:integration && pnpm test:scenario:integration",
+    "test:unit:integration": "vitest run tests/**/integration",
+    "test:e2e:integration": "playwright test tests/**/integration",
+    "test:scenario:integration": "node scripts/run-scenarios.mjs --integration"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.46.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.3.0",
+    "turbo": "^2.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.0.0"
+  }
+}

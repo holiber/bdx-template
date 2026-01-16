@@ -1,0 +1,12 @@
+{
+  "files": [],
+  "references": [
+    { "path": "modules/stc/stc-types" },
+    { "path": "modules/stc/stc-components" },
+    { "path": "modules/stc/stc-node" },
+    { "path": "modules/demo-todo/demo-todo-module" },
+    { "path": "modules/cli/uni-cli" },
+    { "path": "modules/test-utils" },
+    { "path": "apps/demo-todo-web" }
+  ]
+}

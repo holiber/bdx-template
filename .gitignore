@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+*.tsbuildinfo
+
+# environment
+.env
+.env.*.local
+
+# caches
+.cache/
+.turbo/
+
+# test artifacts
+artifacts/
+playwright-report/
+
+# editors
+.DS_Store
+.idea/
+.vscode/
