@@ -1,5 +1,5 @@
 import type { STC } from "@bdx/stc-types";
-import { ChannelFactory, type ChannelMeta } from "./channel.js";
+import { InMemoryChannel, type ChannelCreateOptions, type ChannelMeta } from "./channel.js";
 
 export type TransportName = STC.Transport.Name;
 export type TransportCarrier = STC.Transport.Carrier;
@@ -14,20 +14,28 @@ export type TransportCallResult = STC.ApiClient.CallResult;
 export type ITransportClient<M extends TransportMeta = TransportMeta> = STC.Transport.Client<M>;
 export type TransportFactory = STC.Transport.Factory;
 
+type ChannelCreator = <T = unknown, M extends ChannelMeta = ChannelMeta>(
+  options?: ChannelCreateOptions<T, M>
+) => STC.Channel.Channel<T, M>;
+
 export class LocalTransportClient<M extends TransportMeta = TransportMeta> implements STC.Transport.Client<M> {
   public readonly options: Readonly<TransportOptions<M>>;
 
-  private readonly channels: ChannelFactory;
+  private readonly createChannel: ChannelCreator;
   private readonly callImpl?: (request: TransportCallRequest) => Promise<TransportCallResult>;
   private disposed = false;
 
   public constructor(init: {
     options: TransportOptions<M>;
-    channels?: ChannelFactory;
+    createChannel?: ChannelCreator;
     call?: (request: TransportCallRequest) => Promise<TransportCallResult>;
   }) {
     this.options = init.options;
-    this.channels = init.channels ?? new ChannelFactory();
+    this.createChannel =
+      init.createChannel ??
+      ((options) => {
+        return new InMemoryChannel(options as any) as any;
+      });
     this.callImpl = init.call;
   }
 
@@ -62,12 +70,12 @@ export class LocalTransportClient<M extends TransportMeta = TransportMeta> imple
 
   public async openChannel(_request: TransportCallRequest): Promise<STC.Channel.Channel<unknown, M>> {
     if (this.disposed) {
-      return this.channels.create({
+      return this.createChannel({
         caps: { canRead: false, canWrite: false },
         meta: this.options.meta as ChannelMeta as any
       }) as STC.Channel.Channel<unknown, M>;
     }
-    return this.channels.create({
+    return this.createChannel({
       caps: { canRead: true, canWrite: true },
       meta: this.options.meta as ChannelMeta as any
     }) as STC.Channel.Channel<unknown, M>;

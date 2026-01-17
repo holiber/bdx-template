@@ -7,6 +7,20 @@ export declare namespace STC {
 
     export type Meta<M extends Record<string, unknown> = Record<string, unknown>> = M;
 
+    /**
+     * Codec for binary/wire/storage representations of channel payloads.
+     *
+     * Note: this is intentionally an implementation detail. A Channel<T> still
+     * sends/subscribes values of type T. Implementations/bridges may use codec
+     * to encode/decode when crossing process boundaries (e.g. app.io).
+     */
+    export type Codec<T> = {
+      name?: string;
+      contentType?: string;
+      encode(value: T): Uint8Array;
+      decode(bytes: Uint8Array): T;
+    };
+
     export type Event<T = unknown, M extends Meta = Meta> =
       | { kind: "data"; data: T; meta?: M }
       | { kind: "system"; type: string; payload?: unknown; meta?: M };
@@ -16,10 +30,11 @@ export declare namespace STC {
       canWrite: boolean;
     }
 
-    export interface CreateOptions<M extends Meta = Meta> {
+    export interface CreateOptions<T = unknown, M extends Meta = Meta> {
       id?: Id;
       caps?: Partial<Capabilities>; // defaults resolved by impl
       meta?: M;
+      codec?: Codec<T>;
       signal?: AbortSignal;
     }
 
@@ -67,7 +82,7 @@ export declare namespace STC {
 
     export interface Factory {
       create<T = unknown, M extends Meta = Meta>(
-        options?: CreateOptions<M>
+        options?: CreateOptions<T, M>
       ): Channel<T, M>;
     }
 

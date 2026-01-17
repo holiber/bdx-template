@@ -6,7 +6,7 @@ describe("STCjs ProjectManager / TaskManager core modules", () => {
   it("ProjectManager: CRUD + active project", async () => {
     const app = module(() => ({ api: {} })).activate();
     try {
-      const pm = app.getProjectManager();
+      const pm = app.core.projectManager;
       expect(pm).toBeDefined();
 
       const p1 = await pm!.create({ title: "Work", tags: ["work"] });
@@ -37,7 +37,7 @@ describe("STCjs ProjectManager / TaskManager core modules", () => {
     } as any);
 
     try {
-      const tm = app.getTaskManager();
+      const tm = app.core.taskManager;
       expect(tm).toBeDefined();
 
       const seen: string[] = [];

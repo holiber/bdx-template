@@ -1,5 +1,5 @@
 import type { STC } from "@bdx/stc-types";
-import { ChannelFactory, type ChannelMeta } from "./channel.js";
+import { InMemoryChannel, type ChannelMeta } from "./channel.js";
 
 export type ChatMeta<M extends Record<string, unknown> = Record<string, unknown>> = STC.Chat.Meta<M>;
 export type ChatRole = STC.Chat.Role;
@@ -50,7 +50,7 @@ export class InMemoryChat<M extends ChatMeta = ChatMeta> implements IChat<M> {
     this.descriptor = init.descriptor;
     this.channel =
       init.channel ??
-      new ChannelFactory().create({
+      new InMemoryChannel({
         id: `chat.${init.descriptor.id}`,
         meta: (init.channelMeta as any) ?? (init.descriptor.meta as any),
         caps: { canRead: init.caps?.canRead ?? true, canWrite: init.caps?.canWrite ?? true }

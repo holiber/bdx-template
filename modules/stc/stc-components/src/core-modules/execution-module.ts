@@ -1,4 +1,4 @@
-import type { CoreModule, RootLike } from "./types.js";
+import { coreModuleRef } from "../module-ref.js";
 
 function detectRuntime(): { runtime: string; meta: Record<string, unknown> } {
   const meta: Record<string, unknown> = {};
@@ -27,17 +27,14 @@ function detectRuntime(): { runtime: string; meta: Record<string, unknown> } {
   return { runtime: "unknown", meta };
 }
 
-export const executionModule: CoreModule = {
-  name: "execution-module",
-  apply(root: RootLike) {
-    if (root.config.execution) return;
+export const executionModule = coreModuleRef((root) => {
+  if (root.config.execution) return;
 
-    const detected = detectRuntime();
-    root.config.execution = {
-      runtime: detected.runtime as any,
-      isolation: "none",
-      meta: detected.meta
-    };
-  }
-};
+  const detected = detectRuntime();
+  root.config.execution = {
+    runtime: detected.runtime as any,
+    isolation: "none",
+    meta: detected.meta
+  };
+});
 

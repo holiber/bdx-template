@@ -6,7 +6,7 @@ describe("ApiHost core module", () => {
   it("has default open stdio gate + default stdio connection", async () => {
     const app = module(() => ({ api: {} })).activate();
     try {
-      const host = app.getApiHost();
+      const host = app.core.apiHost;
       expect(host).toBeDefined();
 
       const gates = host!.gates.list();
@@ -28,7 +28,7 @@ describe("ApiHost core module", () => {
   it("disconnect removes connection and emits event", async () => {
     const app = module(() => ({ api: {} })).activate();
     try {
-      const host = app.getApiHost()!;
+      const host = app.core.apiHost!;
 
       const seen: string[] = [];
       host.events.subscribe((evt) => {

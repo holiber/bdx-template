@@ -17,6 +17,15 @@ export declare namespace STC {
       /** Tags for grouping/filtering (e.g. 'work', 'personal', 'client-x') */
       tags?: string[];
 
+      /**
+       * GitHub-style repository ownership (Project == Repository).
+       * Organization membership does not imply repo permission; this field is used for org-owner -> admin resolution.
+       */
+      orgId?: STC.UserManager.OrgId;
+
+      /** Repository visibility (not a role). */
+      visibility?: STC.UserManager.RepoVisibility;
+
       meta?: Record<string, unknown>;
     }
 
@@ -63,6 +72,12 @@ export declare namespace STC {
 
       /** Set or clear active project */
       setActiveProject(projectId: ProjectId | undefined): Promise<void>;
+
+      /** Optional GitHub-style authz helper attached by implementations. */
+      authz?: {
+        has(userId: STC.UserManager.UserId, required: STC.UserManager.RepoPermission, projectId: ProjectId): Promise<boolean>;
+        assert(userId: STC.UserManager.UserId, required: STC.UserManager.RepoPermission, projectId: ProjectId): Promise<void>;
+      };
     }
   }
 }

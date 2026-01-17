@@ -196,19 +196,3 @@ export class InMemoryTreeCollection<
   }
 }
 
-export class CollectionFactory {
-  public create<T extends CollectionRecord<M>, K extends CollectionKey = CollectionKey, M extends CollectionMeta = CollectionMeta>(
-    options?: CollectionOptions<K, M>
-  ): STC.Collection.Collection<T, K, M> {
-    return new InMemoryCollection<T, K, M>(options as any);
-  }
-
-  public createTree<
-    T extends CollectionRecord<M>,
-    K extends CollectionKey = CollectionKey,
-    M extends CollectionMeta = CollectionMeta
-  >(options: TreeCollectionOptions<K, M>): InMemoryTreeCollection<T, K, M> {
-    return new InMemoryTreeCollection<T, K, M>(options);
-  }
-}
-

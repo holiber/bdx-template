@@ -5,5 +5,7 @@ export * from "./chat.js";
 export * from "./transport.js";
 export * from "./workbench.js";
 export * from "./config.js";
-export * from "./lifecycle.js";
+export * from "./schema-registry.js";
+export * from "./stateful-registry.js";
+export type { Disposable, Subscribable } from "./lifecycle.js";
 export * from "./core-modules/index.js";

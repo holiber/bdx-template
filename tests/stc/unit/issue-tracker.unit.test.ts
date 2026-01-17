@@ -18,6 +18,8 @@ describe("STC example app (issue-tracker)", () => {
       expect(schema.appMethod2?.kind).toBe("query");
       expect(schema.issueTracker?.getTasks?.kind).toBe("query");
       expect(schema.issueTracker?.ping?.kind).toBe("query");
+      expect(schema.$schemaRegistry?.StatefulCollection?.name).toBe("StatefulCollection");
+      expect(schema.$schemaRegistry?.StatefulCollection?.visibility).toBe("visible");
     } finally {
       app.dispose();
     }

@@ -10,7 +10,10 @@ export type Unsubscribe = STC.Channel.Unsubscribe;
 export type ChannelMeta<M extends Record<string, unknown> = Record<string, unknown>> = STC.Channel.Meta<M>;
 export type ChannelEvent<T = unknown, M extends ChannelMeta = ChannelMeta> = STC.Channel.Event<T, M>;
 export type ChannelCapabilities = STC.Channel.Capabilities;
-export type ChannelCreateOptions<M extends ChannelMeta = ChannelMeta> = STC.Channel.CreateOptions<M>;
+export type ChannelCreateOptions<
+  T = unknown,
+  M extends ChannelMeta = ChannelMeta
+> = STC.Channel.CreateOptions<T, M>;
 export type ChannelSubscribeOptions = STC.Channel.SubscribeOptions;
 export type IChannel<T = unknown, M extends ChannelMeta = ChannelMeta> = STC.Channel.Channel<T, M>;
 
@@ -24,7 +27,7 @@ export class InMemoryChannel<T = unknown, M extends ChannelMeta = ChannelMeta>
   private state: "open" | "closed" = "open";
   private readonly subs = new Set<(event: ChannelEvent<T, M>) => void>();
 
-  public constructor(options?: ChannelCreateOptions<M>) {
+  public constructor(options?: ChannelCreateOptions<T, M>) {
     this.id = options?.id ?? createId();
     this.caps = {
       canRead: options?.caps?.canRead ?? true,
@@ -101,14 +104,6 @@ export class InMemoryChannel<T = unknown, M extends ChannelMeta = ChannelMeta>
         console.error("Channel subscriber threw", err);
       }
     }
-  }
-}
-
-export class ChannelFactory {
-  public create<T = unknown, M extends ChannelMeta = ChannelMeta>(
-    options?: ChannelCreateOptions<M>
-  ): STC.Channel.Channel<T, M> {
-    return new InMemoryChannel<T, M>(options);
   }
 }
 

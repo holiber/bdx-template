@@ -1,7 +1,9 @@
 import type { STC } from "@bdx/stc-types";
 
-import type { CoreModule, RootLike } from "./types.js";
+import { coreModuleRef } from "../module-ref.js";
+import type { RootLike } from "./types.js";
 
+// TODO: move to config
 const PROTOCOL_NAME = "STC";
 const PROTOCOL_VERSION = "0.1.0";
 const VERSION = "0.1.0";
@@ -36,7 +38,9 @@ export function createAppCore(root: RootLike): STC.AppCore.AppCore {
 
   const api: STC.AppCore.AppCore = {
     getApiSchema() {
-      return root.schema?.snapshot?.() ?? {};
+      const proc = (root.schema as any)?.snapshot?.() ?? {};
+      const registry = (root.schemaRegistry as any)?.publicSnapshot?.() ?? {};
+      return { ...(proc as any), $schemaRegistry: registry };
     },
 
     getProtocolInfo() {
@@ -87,11 +91,8 @@ export function createAppCore(root: RootLike): STC.AppCore.AppCore {
   return api;
 }
 
-export const appCoreModule: CoreModule = {
-  name: "app-core-module",
-  apply(root: RootLike) {
-    if (root.appCore) return;
-    root.appCore = createAppCore(root);
-  }
-};
+export const appCoreModule = coreModuleRef((root) => {
+  if (root.core.appCore) return;
+  root.core.appCore = createAppCore(root as any);
+});
 

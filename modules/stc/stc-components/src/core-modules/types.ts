@@ -1,26 +1,23 @@
 import type { ResolvedConfig } from "../config.js";
 import type { STC } from "@bdx/stc-types";
-
-export type RuntimeProviders = {
-  now: () => number;
-  id: (prefix?: string) => string;
-  random: () => number;
-};
+import type { CoreUtilsBase } from "../utils.js";
+import type { CreateApi } from "../workbench.js";
 
 export type RootLike = {
   config: ResolvedConfig;
+  create?: CreateApi;
   _disposeStack: Array<() => void>;
-  runtime?: RuntimeProviders;
+  utils?: CoreUtilsBase;
   coreModulesInstalled?: boolean;
-  projectManager?: STC.ProjectManager.ProjectManager;
-  taskManager?: STC.TaskManager.TaskManager;
-  appCore?: STC.AppCore.AppCore;
-  apiHost?: STC.ApiHost.ApiHost;
+  core: {
+    projectManager?: STC.ProjectManager.ProjectManager;
+    taskManager?: STC.TaskManager.TaskManager;
+    userManager?: STC.UserManager.UserManager;
+    appCore?: STC.AppCore.AppCore;
+    apiHost?: STC.ApiHost.ApiHost;
+  };
   schema?: { snapshot(): unknown };
+  schemaRegistry?: { publicSnapshot(): unknown };
+  statefulRegistry?: { snapshot(): unknown };
 };
-
-export interface CoreModule {
-  name: string;
-  apply(root: RootLike): void;
-}
 

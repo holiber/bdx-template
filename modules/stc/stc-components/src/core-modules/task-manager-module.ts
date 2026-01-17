@@ -1,8 +1,18 @@
 import type { STC } from "@bdx/stc-types";
 
-import { ChannelFactory } from "../channel.js";
-import { CollectionFactory } from "../collection.js";
-import type { CoreModule, RootLike } from "./types.js";
+import { InMemoryChannel } from "../channel.js";
+import { InMemoryCollection } from "../collection.js";
+import { coreModuleRef } from "../module-ref.js";
+import type { RootLike } from "./types.js";
+import {
+  AuthzError,
+  DEFAULT_TASK_ACTION_POLICY,
+  PROJECT_HUB_ID,
+  repoPermGte,
+  type RepoPermission,
+  type TaskAuthzAction,
+  type UserId
+} from "./authz.js";
 
 type TaskId = STC.TaskManager.TaskId;
 type TaskDescriptor = STC.TaskManager.TaskDescriptor;
@@ -16,7 +26,7 @@ type TaskSchedule = STC.TaskManager.TaskSchedule;
 type TaskLimits = STC.TaskManager.TaskLimits;
 
 function mkId(root: RootLike, prefix: string): string {
-  return root.runtime?.id(prefix) ?? `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now().toString(16)}`;
+  return root.utils?.id(prefix) ?? `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now().toString(16)}`;
 }
 
 function limitToNumber(x: any): number | undefined {
@@ -55,26 +65,37 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
       ...init?.limits
     };
 
-    this.tasks = new CollectionFactory().create<TaskDescriptor, TaskId>({
-      name: "tasks",
-      keyField: "id",
-      limits: { maxItems: (root.config.limits as any)?.collection?.maxItems }
-    }) as STC.Collection.StatefulCollection<TaskDescriptor>;
+    this.tasks = root.create
+      ? (root.create.collection<TaskDescriptor, TaskId>({
+          name: "tasks",
+          keyField: "id",
+        }) as STC.Collection.StatefulCollection<TaskDescriptor>)
+      : (new InMemoryCollection<TaskDescriptor, TaskId>({
+          name: "tasks",
+          keyField: "id",
+          limits: { maxItems: (root.config.limits as any)?.collection?.maxItems },
+        } as any) as STC.Collection.StatefulCollection<TaskDescriptor>);
 
-    this.events = new ChannelFactory().create<TaskManagerEvent>({
-      id: "task-manager.events",
-      caps: { canRead: true, canWrite: true }
-    });
+    this.events = root.create
+      ? root.create.channel<TaskManagerEvent>({
+          id: "task-manager.events",
+          caps: { canRead: true, canWrite: true },
+        })
+      : new InMemoryChannel<TaskManagerEvent>({
+          id: "task-manager.events",
+          caps: { canRead: true, canWrite: true },
+        });
   }
 
   public async create(input: CreateTaskInput): Promise<TaskDescriptor> {
     const id = mkId(this.root, "task");
     const priority = input.priority ?? 128;
+    const projectId = input.projectId ?? this.projectId ?? PROJECT_HUB_ID;
     const rec: TaskDescriptor = {
       id,
       taskType: input.taskType,
       title: input.title,
-      projectId: input.projectId ?? this.projectId,
+      projectId,
       tags: input.tags,
       lane: input.lane,
       persistent: input.persistent,
@@ -84,8 +105,8 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
     this.tasks.upsert(rec);
     this.statusById.set(id, defaultStatus(priority));
 
-    this.events.send({ type: "task.created", task: rec, atMs: this.root.runtime?.now() });
-    this.events.send({ type: "task.status", taskId: id, status: await this.getStatus(id), atMs: this.root.runtime?.now() });
+    this.events.send({ type: "task.created", task: rec, atMs: this.root.utils?.now() });
+    this.events.send({ type: "task.status", taskId: id, status: await this.getStatus(id), atMs: this.root.utils?.now() });
     return rec;
   }
 
@@ -104,8 +125,8 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
     const priority = patch.priority ?? prevStatus.priority;
     this.statusById.set(id, { ...prevStatus, priority });
 
-    this.events.send({ type: "task.updated", task: next, atMs: this.root.runtime?.now() });
-    this.events.send({ type: "task.status", taskId: id, status: await this.getStatus(id), atMs: this.root.runtime?.now() });
+    this.events.send({ type: "task.updated", task: next, atMs: this.root.utils?.now() });
+    this.events.send({ type: "task.status", taskId: id, status: await this.getStatus(id), atMs: this.root.utils?.now() });
     return next;
   }
 
@@ -115,21 +136,23 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
 
   public async list(query?: TaskQuery): Promise<TaskDescriptor[]> {
     let items = this.tasks.list();
-    if (query?.projectId) items = items.filter((t) => t.projectId === query.projectId);
-    if (query?.taskType) items = items.filter((t) => t.taskType === query.taskType);
-    if (query?.lane) items = items.filter((t) => t.lane === query.lane);
-    if (query?.persistent !== undefined) items = items.filter((t) => Boolean(t.persistent) === query.persistent);
+    if (query?.projectId) items = items.filter((t: TaskDescriptor) => t.projectId === query.projectId);
+    if (query?.taskType) items = items.filter((t: TaskDescriptor) => t.taskType === query.taskType);
+    if (query?.lane) items = items.filter((t: TaskDescriptor) => t.lane === query.lane);
+    if (query?.persistent !== undefined) items = items.filter((t: TaskDescriptor) => Boolean(t.persistent) === query.persistent);
     if (query?.tagsAny?.length) {
       const set = new Set(query.tagsAny);
-      items = items.filter((t) => (t.tags ?? []).some((tag) => set.has(tag)));
+      items = items.filter((t: TaskDescriptor) => (t.tags ?? []).some((tag: string) => set.has(tag)));
     }
     if (query?.text) {
       const q = query.text.trim().toLowerCase();
-      items = items.filter((t) => t.title.toLowerCase().includes(q) || t.taskType.toLowerCase().includes(q));
+      items = items.filter(
+        (t: TaskDescriptor) => t.title.toLowerCase().includes(q) || t.taskType.toLowerCase().includes(q)
+      );
     }
     if (query?.statusCode) {
       const wanted = query.statusCode;
-      items = items.filter((t) => (this.statusById.get(t.id)?.statusCode ?? "not-queued") === wanted);
+      items = items.filter((t: TaskDescriptor) => (this.statusById.get(t.id)?.statusCode ?? "not-queued") === wanted);
     }
     return items;
   }
@@ -160,7 +183,7 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
       statusTitle: title
     };
     this.statusById.set(taskId, next);
-    this.events.send({ type: "task.status", taskId, status: next, atMs: this.root.runtime?.now() });
+    this.events.send({ type: "task.status", taskId, status: next, atMs: this.root.utils?.now() });
   }
 
   private queuedCount(): number {
@@ -184,13 +207,13 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
         type: "limits.violation",
         code: "TASKS.MAX_QUEUED",
         title: `Too many queued tasks (maxQueuedTasks=${maxQueued})`,
-        atMs: this.root.runtime?.now()
+        atMs: this.root.utils?.now()
       });
       throw new Error(`TaskManager limit exceeded: maxQueuedTasks=${maxQueued}`);
     }
 
     await this.setStatus(id, "queued", "Queued");
-    this.events.send({ type: "task.queued", taskId: id, atMs: this.root.runtime?.now() });
+    this.events.send({ type: "task.queued", taskId: id, atMs: this.root.utils?.now() });
   }
 
   public async cancel(taskId: TaskId, reason?: string): Promise<void> {
@@ -199,7 +222,7 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
 
     this.scheduleById.delete(taskId);
     await this.setStatus(taskId, "canceled", "Canceled");
-    this.events.send({ type: "task.canceled", taskId, reason, atMs: this.root.runtime?.now() });
+    this.events.send({ type: "task.canceled", taskId, reason, atMs: this.root.utils?.now() });
   }
 
   public async schedule(taskId: TaskId, schedule: TaskSchedule): Promise<void> {
@@ -207,7 +230,7 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
     if (!exists) throw new Error(`Task not found: ${taskId}`);
     this.scheduleById.set(taskId, schedule);
     await this.setStatus(taskId, "scheduled", "Scheduled");
-    this.events.send({ type: "task.scheduled", taskId, schedule, atMs: this.root.runtime?.now() });
+    this.events.send({ type: "task.scheduled", taskId, schedule, atMs: this.root.utils?.now() });
   }
 
   public async unschedule(taskId: TaskId): Promise<void> {
@@ -216,13 +239,36 @@ export class InMemoryTaskManager implements STC.TaskManager.TaskManager {
     this.scheduleById.delete(taskId);
     await this.setStatus(taskId, "not-queued", "Not queued");
   }
+
+  // GitHub-style task authz helper (action -> required repo permission -> project).
+  public readonly authz = {
+    has: async (userId: UserId, action: TaskAuthzAction, taskId: TaskId): Promise<boolean> => {
+      const task = await this.get(taskId);
+      if (!task) return false;
+      const projectId = (task as any).projectId ?? PROJECT_HUB_ID;
+
+      const required: RepoPermission = DEFAULT_TASK_ACTION_POLICY[action];
+      const pm: any = this.root.core.projectManager;
+      const proj = (await pm?.get?.(projectId)) as any | undefined;
+
+      const um = this.root.core.userManager;
+      const perm: RepoPermission | undefined = um?.resolveRepoPermission?.(userId, { id: projectId, orgId: proj?.orgId });
+      if (!perm) return false;
+      return repoPermGte(perm, required);
+    },
+    assert: async (userId: UserId, action: TaskAuthzAction, taskId: TaskId): Promise<void> => {
+      const ok = await (this as any).authz.has(userId, action, taskId);
+      if (ok) return;
+      throw new AuthzError(`Permission denied: user="${userId}" action="${action}" task="${taskId}"`, {
+        code: "AUTHZ.TASK_DENIED",
+        details: { userId, action, taskId }
+      });
+    }
+  };
 }
 
-export const taskManagerModule: CoreModule = {
-  name: "task-manager-module",
-  apply(root: RootLike) {
-    if (root.taskManager) return;
-    root.taskManager = new InMemoryTaskManager(root);
-  }
-};
+export const taskManagerModule = coreModuleRef((root) => {
+  if (root.core.taskManager) return;
+  root.core.taskManager = new InMemoryTaskManager(root as any);
+});
 

@@ -1,8 +1,9 @@
 import type { STC } from "@bdx/stc-types";
 
-import { ChannelFactory } from "../channel.js";
-import { CollectionFactory } from "../collection.js";
-import type { CoreModule, RootLike } from "./types.js";
+import { InMemoryChannel } from "../channel.js";
+import { InMemoryCollection } from "../collection.js";
+import { coreModuleRef } from "../module-ref.js";
+import type { RootLike } from "./types.js";
 
 type ApiGateId = STC.ApiHost.ApiGateId;
 type ApiConnectionId = STC.ApiHost.ApiConnectionId;
@@ -13,12 +14,12 @@ type UpdateGateInput = STC.ApiHost.UpdateGateInput;
 type ApiHostEvent = STC.ApiHost.ApiHostEvent;
 
 function mkId(root: RootLike, prefix: string): string {
-  return root.runtime?.id(prefix) ?? `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now().toString(16)}`;
+  return root.utils?.id(prefix) ?? `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now().toString(16)}`;
 }
 
 function nowMs(root: RootLike): number {
   // If deterministic runtime is installed, its now() is a monotonic counter; that's fine for ordering.
-  return root.runtime?.now() ?? Date.now();
+  return root.utils?.now() ?? Date.now();
 }
 
 export class InMemoryApiHost implements STC.ApiHost.ApiHost {
@@ -33,22 +34,37 @@ export class InMemoryApiHost implements STC.ApiHost.ApiHost {
 
     const maxItems = (root.config.limits as any)?.collection?.maxItems;
 
-    this.gates = new CollectionFactory().create<ApiGateDescriptor, ApiGateId>({
-      name: "api.gates",
-      keyField: "id",
-      limits: { maxItems }
-    }) as STC.Collection.StatefulCollection<ApiGateDescriptor>;
+    this.gates = root.create
+      ? (root.create.collection<ApiGateDescriptor, ApiGateId>({
+          name: "api.gates",
+          keyField: "id",
+        }) as STC.Collection.StatefulCollection<ApiGateDescriptor>)
+      : (new InMemoryCollection<ApiGateDescriptor, ApiGateId>({
+          name: "api.gates",
+          keyField: "id",
+          limits: { maxItems },
+        } as any) as STC.Collection.StatefulCollection<ApiGateDescriptor>);
 
-    this.connections = new CollectionFactory().create<ApiConnectionDescriptor, ApiConnectionId>({
-      name: "api.connections",
-      keyField: "id",
-      limits: { maxItems }
-    }) as STC.Collection.StatefulCollection<ApiConnectionDescriptor>;
+    this.connections = root.create
+      ? (root.create.collection<ApiConnectionDescriptor, ApiConnectionId>({
+          name: "api.connections",
+          keyField: "id",
+        }) as STC.Collection.StatefulCollection<ApiConnectionDescriptor>)
+      : (new InMemoryCollection<ApiConnectionDescriptor, ApiConnectionId>({
+          name: "api.connections",
+          keyField: "id",
+          limits: { maxItems },
+        } as any) as STC.Collection.StatefulCollection<ApiConnectionDescriptor>);
 
-    this.events = new ChannelFactory().create<ApiHostEvent>({
-      id: "api-host.events",
-      caps: { canRead: true, canWrite: true }
-    });
+    this.events = root.create
+      ? root.create.channel<ApiHostEvent>({
+          id: "api-host.events",
+          caps: { canRead: true, canWrite: true },
+        })
+      : new InMemoryChannel<ApiHostEvent>({
+          id: "api-host.events",
+          caps: { canRead: true, canWrite: true },
+        });
 
     // Default opened stdio gate + default opened stdio connection.
     const gateId: ApiGateId = "gate.stdio";
@@ -89,9 +105,7 @@ export class InMemoryApiHost implements STC.ApiHost.ApiHost {
       transport: input.transport,
       protocol: input.protocol,
       status: input.autoOpen === false ? "closed" : "open",
-      bind: input.bind,
-      tags: input.tags,
-      meta: input.meta
+      bind: input.bind
     };
 
     this.gates.upsert(gate, id);
@@ -106,9 +120,7 @@ export class InMemoryApiHost implements STC.ApiHost.ApiHost {
     const next: ApiGateDescriptor = {
       ...prev,
       title: patch.title ?? prev.title,
-      bind: patch.bind ?? prev.bind,
-      tags: patch.tags ?? prev.tags,
-      meta: patch.meta ?? prev.meta
+      bind: patch.bind ?? prev.bind
     };
     this.gates.upsert(next, gateId);
     this.events.send({ type: "gate.updated", gate: next, atMs: nowMs(this.root) });
@@ -141,11 +153,8 @@ export class InMemoryApiHost implements STC.ApiHost.ApiHost {
   }
 }
 
-export const apiHostModule: CoreModule = {
-  name: "api-host-module",
-  apply(root: RootLike) {
-    if (root.apiHost) return;
-    root.apiHost = new InMemoryApiHost(root);
-  }
-};
+export const apiHostModule = coreModuleRef((root) => {
+  if (root.core.apiHost) return;
+  root.core.apiHost = new InMemoryApiHost(root as any);
+});
 

@@ -15,7 +15,7 @@ describe("Collection limits (maxItems)", () => {
     } as any);
 
     try {
-      const pm = app.getProjectManager()!;
+      const pm = app.core.projectManager!;
       const p1 = await pm.create({ title: "P1" });
       const p2 = await pm.create({ title: "P2" });
 
@@ -41,7 +41,7 @@ describe("Collection limits (maxItems)", () => {
     } as any);
 
     try {
-      const pm = app.getProjectManager()!;
+      const pm = app.core.projectManager!;
       await pm.create({ title: "P1" });
       await expect(pm.create({ title: "P2" })).rejects.toThrow(/maxItems/);
     } finally {

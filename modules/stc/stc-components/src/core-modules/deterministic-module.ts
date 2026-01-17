@@ -1,14 +1,18 @@
-import type { CoreModule, RootLike, RuntimeProviders } from "./types.js";
+import type { CoreUtilsBase } from "../utils.js";
+import { coreModuleRef } from "../module-ref.js";
 
-function createNonDeterministicRuntime(): RuntimeProviders {
+function createNonDeterministicRuntime(): CoreUtilsBase {
+  // Capture originals in case deterministic guards patch globals later.
+  const origDateNow = Date.now;
+  const origMathRandom = Math.random;
   return {
-    now: () => Date.now(),
-    id: (prefix = "id") => `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now().toString(16)}`,
-    random: () => Math.random()
+    now: () => origDateNow(),
+    id: (prefix = "id") => `${prefix}_${origMathRandom().toString(16).slice(2)}_${origDateNow().toString(16)}`,
+    random: () => origMathRandom()
   };
 }
 
-function createDeterministicRuntime(seed = 1): RuntimeProviders {
+function createDeterministicRuntime(seed = 1): CoreUtilsBase {
   // Simple xorshift32; deterministic and fast.
   let s = seed >>> 0;
   let t = 0;
@@ -39,13 +43,15 @@ function createDeterministicRuntime(seed = 1): RuntimeProviders {
   };
 }
 
-export const deterministicModule: CoreModule = {
-  name: "deterministic-module",
-  apply(root: RootLike) {
-    if (root.runtime) return;
-
-    const deterministic = root.config.deterministic === true;
-    root.runtime = deterministic ? createDeterministicRuntime(1) : createNonDeterministicRuntime();
+export const deterministicModule = coreModuleRef((root) => {
+  const deterministic = root.config.deterministic === true;
+  if (deterministic) {
+    // In deterministic mode, always override to avoid accidental recursion
+    // if a previous non-deterministic utils was installed.
+    root.utils = createDeterministicRuntime(1);
+    return;
   }
-};
+
+  if (!root.utils) root.utils = createNonDeterministicRuntime();
+});
 

@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import { module, procedure, type ModuleCtx } from "../workbench";
+import { module, procedure, type ModuleCtx, type RootCtx } from "../workbench";
 
 export const issueTracker = module((ctx: ModuleCtx) => {
   let counter = 0;
@@ -12,7 +12,28 @@ export const issueTracker = module((ctx: ModuleCtx) => {
     counter += 1;
   });
 
+  ctx.events.sub("modules.activate:done", (rootCtx: unknown) => {
+    // Can access activated modules via rootCtx.modules.*
+    // NOTE: Avoid calling non-core modules directly; this API is for extensions and debugging.
+    (rootCtx as RootCtx).modules.issueTracker?.generateId?.();
+  });
+
+  let lastGeneratedId: string | undefined;
+
   return {
+    // Internal methods available to other modules via ctx.modules.issueTracker.*
+    generateId() {
+      // ctx.utils is a shortcut for ctx.core.utils
+      lastGeneratedId = ctx.utils.id("issue");
+      return lastGeneratedId;
+    },
+
+    // Another internal method that uses core modules via ctx.core.*
+    async listMyTasks() {
+      return (await ctx.core.taskManager?.list({ taskType: "issue-tracker" })) ?? [];
+    },
+
+    // Public external API methods
     api: {
       getTasks: procedure
         .meta({
@@ -20,7 +41,7 @@ export const issueTracker = module((ctx: ModuleCtx) => {
         })
         .input(
           z.object({
-            q: z.string().optional(),
+              q: z.string().optional(),
           }).optional()
         )
         .output(
@@ -58,16 +79,16 @@ export const issueTracker = module((ctx: ModuleCtx) => {
  */
 export function createExampleApp() {
   return module((ctx: ModuleCtx) => ({
-    api: {
+  api: {
       appMethod2: procedure
-        .meta({
+      .meta({
           description: "Returns the answer to life, the universe, and everything",
-        })
-        .output(z.number().int())
-        .query(async () => 42),
+      })
+      .output(z.number().int())
+      .query(async () => 42),
 
-      issueTracker,
-    },
-  })).activate();
+    issueTracker,
+  },
+})).activate();
 }
 

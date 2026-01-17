@@ -73,5 +73,26 @@ describe("STCjs core-modules", () => {
     expect(Math.random).toBe(orig);
     expect(r2).toBe(r1);
   });
+
+  it("disables global fetch in deterministic mode (use ctx.utils.fetch) and restores on dispose", () => {
+    const g: any = globalThis as any;
+    const origFetch = g.fetch;
+
+    const app = module(() => ({ api: {} })).activate(undefined, [], {
+      schema: {},
+      preset: "TESTING",
+      resolved: { deterministic: true },
+    } as any);
+
+    try {
+      if (typeof g.fetch === "function") {
+        expect(() => g.fetch("https://example.com")).toThrow(/ctx\.utils\.fetch/);
+      }
+    } finally {
+      app.dispose();
+    }
+
+    expect(g.fetch).toBe(origFetch);
+  });
 });
 

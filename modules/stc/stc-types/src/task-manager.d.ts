@@ -165,6 +165,16 @@ export declare namespace STC {
       priority?: number;
     }
 
+    export type TaskAuthzAction =
+      | "assignSelf"
+      | "cancelTask"
+      | "createTask"
+      | "updateTask"
+      | "queueTask"
+      | "scheduleTask"
+      | "unscheduleTask"
+      | "removeTask";
+
     export interface TaskQuery {
       projectId?: ProjectId;
       taskType?: string;
@@ -222,6 +232,12 @@ export declare namespace STC {
 
       /** Remove schedule for a task (if any) */
       unschedule(taskId: TaskId): Promise<void>;
+
+      /** Optional GitHub-style authz helper attached by implementations. */
+      authz?: {
+        has(userId: STC.UserManager.UserId, action: TaskAuthzAction, taskId: TaskId): Promise<boolean>;
+        assert(userId: STC.UserManager.UserId, action: TaskAuthzAction, taskId: TaskId): Promise<void>;
+      };
     }
   }
 }

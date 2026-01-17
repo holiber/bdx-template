@@ -17,6 +17,7 @@ import type { STC as DiagnosticsSTC } from "./diagnostic.js";
 import type { STC as ConfigSTC } from "./config.js";
 import type { STC as ProjectManagerSTC } from "./project-manager.js";
 import type { STC as TaskManagerSTC } from "./task-manager.js";
+import type { STC as UserManagerSTC } from "./user-manager.js";
 import type { STC as AppCoreSTC } from "./app-core.js";
 import type { STC as ApiHostSTC } from "./api-host.js";
 
@@ -33,6 +34,7 @@ export declare namespace STC {
   export import Config = ConfigSTC.Config;
   export import ProjectManager = ProjectManagerSTC.ProjectManager;
   export import TaskManager = TaskManagerSTC.TaskManager;
+  export import UserManager = UserManagerSTC.UserManager;
   export import AppCore = AppCoreSTC.AppCore;
   export import ApiHost = ApiHostSTC.ApiHost;
 }
